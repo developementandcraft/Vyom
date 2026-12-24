@@ -1,0 +1,25 @@
+# Vyom — Aapka Apna Free Voice AI Phone Agent (Android 15)
+
+Ye aapka khud ka custom Android app (**Vyom**) hai — **bina PC, bina coding, aur ₹0 kharch** karke ise GitHub par build karke apne phone mein install kar sakte ho.
+
+## Step 1: Zip ko extract karo aur GitHub par upload karo
+1. Phone ke browser mein **github.com** kholo aur ek free account banao.
+2. **+ → New repository** par tap karo, naam rakho `Vyom`, **Public** select karo, aur **Create repository** daba do.
+3. Repo khulne par **uploading an existing file** par tap karo aur is project ki saari files (folder structure samet, khaas kar `.github/workflows/build-apk.yml`) upload karke **Commit changes** daba do.
+
+## Step 2: Free mein APK Banwao (GitHub Actions)
+1. Apne GitHub repo mein upar **Actions** tab par tap karo.
+2. **Build Vyom APK** chalega (~3 minute). Jab green tick aa jaye, us par tap karo.
+3. Neeche **Artifacts** section mein **Vyom-APK** download karo → unzip karke `app-debug.apk` apne phone mein install kar lo.
+
+## Step 3: Android 15 mein Permission ON karo
+1. **Vyom** app kholo → **1. Accessibility Permission ON karo** button dabao.
+2. Agar Vyom ka switch **grey (band)** dikhe, to pehle phone ki **Settings → Apps → Vyom → upar 3 dots (⋮) → Allow restricted settings** ON karo, phir wapas aakar Accessibility ON karo.
+
+## Step 4: Free Gemini API Key Dalo
+1. Phone browser mein **Google AI Studio** kholo, apne Gmail se sign-in karo, aur free API key bana kar copy karo.
+2. Vyom app mein key paste karo aur **API Key Save karo** daba do.
+3. Ab **BOLO (Voice Command)** daba kar bolo — jaise *"Wi-Fi settings kholo"*, *"Neeche scroll karo"*, *"YouTube kholo"*, ya *"Meri screen par kya hai batao"*.
+
+## Safety Notice
+Password, OTP, PIN, ya UPI/bank payment wale kaam Vyom jaanbujh kar nahi karta — ye aapke security ke liye hai. Calls ke liye bhi wo Dialer kholta hai taaki aap confirm karke call laga sako.
