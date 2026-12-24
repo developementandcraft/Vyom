@@ -71,6 +71,7 @@ class WavyOrbView @JvmOverloads constructor(
         drawWave(canvas, radius, 0.15f, 0.62f, 0x8A78E5FF.toInt(), phase)
         drawWave(canvas, radius, 0.31f, 0.45f, 0x9A69C8FF.toInt(), phase + 2.0f)
         drawWave(canvas, radius, 0.48f, 0.28f, 0x997B7AFF.toInt(), phase + 4.1f)
+        drawDottedWaves(canvas, radius, phase)
         canvas.restore()
 
         paint.style = Paint.Style.STROKE
@@ -79,6 +80,34 @@ class WavyOrbView @JvmOverloads constructor(
         canvas.drawCircle(0f, 0f, radius, paint)
         paint.style = Paint.Style.FILL
         canvas.restore()
+    }
+
+    private fun drawDottedWaves(canvas: Canvas, radius: Float, offset: Float) {
+        paint.style = Paint.Style.FILL
+        val columns = 21
+        val rows = 11
+        for (row in 0 until rows) {
+            val rowPosition = row / (rows - 1f)
+            for (column in 0 until columns) {
+                val columnPosition = column / (columns - 1f)
+                val x = -radius * 0.88f + radius * 1.76f * columnPosition
+                val normalizedY = -0.62f + rowPosition * 1.38f
+                val wave = sin(
+                    (x / radius * 2.8f + offset + row * 0.27f).toDouble()
+                ).toFloat()
+                val y = radius * (normalizedY + 0.09f * wave)
+                if (x * x + y * y > radius * radius * 0.88f) continue
+
+                paint.color = when (row % 3) {
+                    0 -> 0xE6E8DFFF.toInt()
+                    1 -> 0xD59DEEFF.toInt()
+                    else -> 0xD794F3FF.toInt()
+                }
+                val pulse = 0.75f + 0.25f *
+                    sin((offset + column * 0.4f + row).toDouble()).toFloat()
+                canvas.drawCircle(x, y, maxOf(0.8f, radius * 0.018f * pulse), paint)
+            }
+        }
     }
 
     private fun drawWave(

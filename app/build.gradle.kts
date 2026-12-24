@@ -3,6 +3,25 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val envFile = rootProject.file(".env")
+val envApiKey = envFile.takeIf { it.isFile }?.useLines { lines ->
+    lines.firstNotNullOfOrNull { line ->
+        val entry = line.trim()
+        if (entry.startsWith("#") || !entry.startsWith("GEMINI_API_KEY=")) {
+            null
+        } else {
+            entry.substringAfter("=").trim().trim('"', '\'')
+        }
+    }
+}.orEmpty()
+val geminiApiKey = providers.environmentVariable("GEMINI_API_KEY")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?: envApiKey
+val escapedApiKey = geminiApiKey
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
 android {
     namespace = "com.vyom.agent"
     compileSdk = 35
@@ -13,6 +32,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("String", "GEMINI_API_KEY", "\"$escapedApiKey\"")
     }
 
     buildTypes {
@@ -27,6 +47,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 

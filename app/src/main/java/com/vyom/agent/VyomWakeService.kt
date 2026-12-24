@@ -192,24 +192,28 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
 
     private fun executeCommand(command: String) {
         val localAction = GeminiClient.routeKnownCommand(command)
-        val prefs = getSharedPreferences("vyom_prefs", MODE_PRIVATE)
-        val apiKey = prefs.getString("api_key", "").orEmpty().trim()
-        val model = prefs.getString("model", DEFAULT_MODEL).orEmpty().trim()
-            .ifEmpty { DEFAULT_MODEL }
+        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
         if (localAction == null && apiKey.isEmpty()) {
-            speakAndResume("Pehle Vyom app mein Gemini API key save karein.")
+            speakAndResume("Gemini API key nahi mili. App ko .env file mein key dekar dobara build karna hoga.")
             return
         }
 
-        val screen = if (localAction == null) {
+        val screen = if (localAction == null && GeminiClient.shouldReadScreen(command)) {
             VyomAccessibilityService.instance?.dumpScreenElements() ?: "Accessibility Service OFF"
         } else {
             ""
         }
         Thread {
             try {
+                val history = ChatMemory(this).use { it.recentMessages() }
                 val action = localAction
-                    ?: GeminiClient.decideAction(apiKey, model, command, screen)
+                    ?: GeminiClient.decideAction(
+                        apiKey,
+                        DEFAULT_MODEL,
+                        command,
+                        screen,
+                        history
+                    )
                 handler.post {
                     val success = VyomActionExecutor.execute(
                         action,
@@ -218,6 +222,8 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
                     )
                     val reply = action.optString("reply", "Ho gaya.")
                     val spokenReply = if (success) reply else "Yeh action nahi ho paya."
+                    val memoryReply = action.optString("memory_reply", spokenReply)
+                    ChatMemory(this).use { it.remember(command, memoryReply) }
                     speakAndResume(spokenReply)
                 }
             } catch (e: Exception) {

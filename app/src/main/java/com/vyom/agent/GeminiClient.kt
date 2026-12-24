@@ -16,7 +16,9 @@ object GeminiClient {
     private const val SYSTEM_PROMPT = """
 You are Vyom, a helpful Android voice phone-control AI agent.
 The user speaks in Hindi, English, or Hinglish.
-Respond ONLY with a single valid JSON object (no markdown fences, no extra text).
+Use the conversation history to resolve short follow-up questions and pronouns. Treat the history as one ongoing conversation.
+For factual questions, search the web with Google Search grounding before answering. Prefer current, reliable information and distinguish facts from uncertainty.
+For questions or explanations, answer naturally and directly in the user's language. For phone actions, return one valid JSON object with no markdown fences.
 
 Supported actions:
 - {"action":"speak","reply":"<short Hindi/Hinglish answer describing screen or confirming>"}
@@ -43,7 +45,8 @@ Safety rules:
         apiKey: String,
         model: String,
         userCommand: String,
-        screenText: String
+        screenText: String,
+        history: List<JSONObject>
     ): JSONObject {
         routeKnownCommand(userCommand)?.let { return it }
 
@@ -59,27 +62,46 @@ Safety rules:
             doOutput = true
         }
 
-        val promptText = buildString {
-            append(SYSTEM_PROMPT)
-            append("\n\nUser command: ").append(userCommand)
-            append("\n\nCurrent screen elements:\n").append(screenText)
-        }
-
         val body = JSONObject().apply {
-            put(
-                "contents",
+            put("systemInstruction", JSONObject().put(
+                "parts",
                 JSONArray().put(
                     JSONObject().put(
-                        "parts",
-                        JSONArray().put(JSONObject().put("text", promptText))
+                        "text",
+                        buildString {
+                            append(SYSTEM_PROMPT)
+                            if (screenText.isNotBlank()) {
+                                append("\n\nCurrent screen elements:\n").append(screenText)
+                            }
+                        }
                     )
                 )
-            )
+            ))
+            put("contents", JSONArray().apply {
+                history.forEach { message ->
+                    val role = message.optString("role")
+                    val content = message.optString("content")
+                    if (role in listOf("user", "model") && content.isNotBlank()) {
+                        put(
+                            JSONObject().put("role", role).put(
+                                "parts",
+                                JSONArray().put(JSONObject().put("text", content))
+                            )
+                        )
+                    }
+                }
+                put(
+                    JSONObject().put("role", "user").put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", userCommand))
+                    )
+                )
+            })
+            put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
             put(
                 "generationConfig",
                 JSONObject().apply {
                     put("temperature", 0.1)
-                    put("responseMimeType", "application/json")
                 }
             )
         }
@@ -95,14 +117,16 @@ Safety rules:
         }
 
         val json = JSONObject(responseStr)
-        val rawText = json
+        val candidate = json
             .getJSONArray("candidates")
             .getJSONObject(0)
-            .getJSONObject("content")
-            .getJSONArray("parts")
-            .getJSONObject(0)
-            .getString("text")
-            .trim()
+        val parts = candidate.getJSONObject("content").getJSONArray("parts")
+        val rawText = buildString {
+            for (index in 0 until parts.length()) {
+                val part = parts.optJSONObject(index) ?: continue
+                if (part.has("text")) append(part.optString("text"))
+            }
+        }.trim()
 
         val cleaned = rawText
             .removePrefix("```json")
@@ -110,7 +134,33 @@ Safety rules:
             .removeSuffix("```")
             .trim()
 
-        return JSONObject(cleaned)
+        val result = try {
+            JSONObject(cleaned)
+        } catch (_: org.json.JSONException) {
+            JSONObject().put("action", "speak").put("reply", cleaned)
+        }
+        result.put("memory_reply", rawText)
+        result.put("sources", extractSources(candidate))
+        return result
+    }
+
+    private fun extractSources(candidate: JSONObject): JSONArray {
+        val sources = JSONArray()
+        val chunks = candidate.optJSONObject("groundingMetadata")
+            ?.optJSONArray("groundingChunks")
+            ?: return sources
+        for (index in 0 until chunks.length()) {
+            val web = chunks.optJSONObject(index)?.optJSONObject("web") ?: continue
+            val uri = web.optString("uri")
+            if (uri.isNotBlank()) {
+                sources.put(
+                    JSONObject()
+                        .put("title", web.optString("title", uri))
+                        .put("uri", uri)
+                )
+            }
+        }
+        return sources
     }
 
     internal fun routeKnownCommand(command: String): JSONObject? {
@@ -176,5 +226,12 @@ Safety rules:
         }
 
         return null
+    }
+
+    internal fun shouldReadScreen(command: String): Boolean {
+        val screenAction = Regex(
+            """(?i)\b(open|launch|close|tap|click|press|type|scroll|swipe|back|home|settings|turn|switch|enable|disable|set|take|send|message|call|screen|screenshot|wifi|wi-fi|bluetooth|app|khol|kholo|chalu|band|dabao)\b"""
+        )
+        return screenAction.containsMatchIn(command)
     }
 }

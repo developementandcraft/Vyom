@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+.gradle/
+build/
+app/build/
+local.properties

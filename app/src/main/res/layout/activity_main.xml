@@ -14,22 +14,43 @@
         android:paddingEnd="22dp"
         android:paddingBottom="28dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="V Y O M"
-            android:textColor="#F4F5FF"
-            android:textSize="27sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:text="Your voice. Your assistant."
-            android:textColor="#8D96B2"
-            android:textSize="14sp" />
+            <ImageView
+                android:id="@+id/ivLogo"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:contentDescription="Vyom logo" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="V Y O M"
+                    android:textColor="#F4F5FF"
+                    android:textSize="25sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Your voice. Your assistant."
+                    android:textColor="#8D96B2"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -78,6 +99,17 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvApiStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="#11172A"
+                android:padding="12dp"
+                android:text="Checking Gemini configuration..."
+                android:textColor="#B7C1DB"
+                android:textSize="12sp" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="11dp"
@@ -105,47 +137,51 @@
             android:textColor="#B7C1DB"
             android:textSize="12sp" />
 
+        <Button
+            android:id="@+id/btnDefaultAssistant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#202941"
+            android:text="Set Vyom as default assistant"
+            android:textColor="#E5E9F7" />
+
+        <TextView
+            android:id="@+id/tvAssistantStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Optional: set Vyom as your device assistant"
+            android:textColor="#B7C1DB"
+            android:textSize="12sp" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="26dp"
-            android:text="GEMINI CONNECTION"
+            android:text="CONVERSATION"
             android:textColor="#AEB8D1"
             android:textSize="12sp"
             android:textStyle="bold"
             android:letterSpacing="0.1" />
 
-        <EditText
-            android:id="@+id/etApiKey"
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="#11172A"
-            android:hint="Paste your Gemini API key"
-            android:inputType="textPassword"
             android:padding="15dp"
-            android:textColor="#F4F5FF"
-            android:textColorHint="#69748F" />
-
-        <EditText
-            android:id="@+id/etModel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="#11172A"
-            android:hint="Gemini model"
-            android:inputType="text"
-            android:padding="15dp"
-            android:textColor="#F4F5FF"
-            android:textColorHint="#69748F" />
+            android:text="Vyom keeps this conversation on your phone and uses recent messages for follow-up context. Factual questions are answered using Google Search grounding."
+            android:textColor="#9CA7C3"
+            android:textSize="13sp" />
 
         <Button
-            android:id="@+id/btnSaveKey"
+            android:id="@+id/btnClearMemory"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:backgroundTint="#202941"
-            android:text="Save connection"
+            android:text="Forget saved conversation"
             android:textColor="#E5E9F7" />
 
         <TextView
@@ -200,7 +236,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="When you ask Vyom to help, visible screen text is sent to Gemini for context. No screenshot is captured. Wake-word recognition uses Android’s speech recognition service; background listening can be paused by Android or battery settings."
+            android:text="Gemini key comes from the ignored .env file at build time. A key embedded in an APK can be extracted, so make a private personal build and never publish it. Web answers need internet. Android/battery settings may pause wake-word listening."
             android:textColor="#74809E"
             android:textSize="11sp" />
 

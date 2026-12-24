@@ -6,14 +6,17 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.app.role.RoleManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
@@ -24,17 +27,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var tvStatus: TextView
     private lateinit var tvAccessibilityStatus: TextView
+    private lateinit var tvAssistantStatus: TextView
+    private lateinit var tvApiStatus: TextView
     private lateinit var tvLog: TextView
     private lateinit var btnToggleWake: Button
-    private lateinit var etApiKey: EditText
-    private lateinit var etModel: EditText
     private lateinit var etCommand: EditText
 
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var requestingWakePermissions = false
 
-    private val prefs by lazy { getSharedPreferences("vyom_prefs", MODE_PRIVATE) }
+    private val assistantRoleLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            updateAssistantStatus()
+        }
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             val microphoneGranted =
@@ -62,22 +68,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tvStatus = findViewById(R.id.tvServiceStatus)
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
+        tvAssistantStatus = findViewById(R.id.tvAssistantStatus)
+        tvApiStatus = findViewById(R.id.tvApiStatus)
         tvLog = findViewById(R.id.tvLog)
         btnToggleWake = findViewById(R.id.btnToggleWake)
-        etApiKey = findViewById(R.id.etApiKey)
-        etModel = findViewById(R.id.etModel)
         etCommand = findViewById(R.id.etCommand)
 
-        etApiKey.setText(prefs.getString("api_key", ""))
-        val savedModel = prefs.getString("model", null)
-        val model = if (savedModel == "gemini-2.5-flash") {
-            VyomWakeService.DEFAULT_MODEL.also {
-                prefs.edit().putString("model", it).apply()
-            }
-        } else {
-            savedModel ?: VyomWakeService.DEFAULT_MODEL
-        }
-        etModel.setText(model)
+        findViewById<ImageView>(R.id.ivLogo).setImageResource(R.drawable.ic_vyom_logo)
 
         tts = TextToSpeech(this, this)
 
@@ -85,16 +82,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
-        findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
-            prefs.edit()
-                .putString("api_key", etApiKey.text.toString().trim())
-                .putString(
-                    "model",
-                    etModel.text.toString().trim().ifEmpty { VyomWakeService.DEFAULT_MODEL }
-                )
-                .apply()
-            log("Gemini connection saved.")
-            speak("API key save ho gayi.")
+        findViewById<Button>(R.id.btnDefaultAssistant).setOnClickListener {
+            requestAssistantRole()
         }
 
         btnToggleWake.setOnClickListener {
@@ -115,6 +104,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val command = etCommand.text.toString().trim()
             if (command.isNotEmpty()) executeCommand(command)
         }
+
+        findViewById<Button>(R.id.btnClearMemory).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Forget conversation?")
+                .setMessage("Vyom will delete its saved conversation context from this device.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Forget") { _, _ ->
+                    ChatMemory(this).use { it.clear() }
+                    log("Saved conversation memory cleared.")
+                }
+                .show()
+        }
     }
 
     override fun onResume() {
@@ -128,6 +129,53 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         tvAccessibilityStatus.setTextColor(
             if (accessibilityEnabled) 0xFF72E0C0.toInt() else 0xFFB7C1DB.toInt()
+        )
+        updateAssistantStatus()
+        updateApiStatus()
+    }
+
+    private fun updateApiStatus() {
+        val configured = BuildConfig.GEMINI_API_KEY.isNotBlank()
+        tvApiStatus.text = if (configured) {
+            "Gemini ready · ${VyomWakeService.DEFAULT_MODEL}"
+        } else {
+            "No Gemini key in this build · add it to .env and rebuild"
+        }
+        tvApiStatus.setTextColor(if (configured) 0xFF72E0C0.toInt() else 0xFFF2C879.toInt())
+    }
+
+    private fun requestAssistantRole() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            try {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            } catch (_: Exception) {
+                log("Is Android version mein default assistant role available nahi hai.")
+            }
+            return
+        }
+        val roleManager = getSystemService(RoleManager::class.java)
+        if (roleManager == null || !roleManager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            log("Is device par Android Assistant role available nahi hai.")
+            return
+        }
+        if (roleManager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+            log("Vyom pehle se default assistant hai.")
+            return
+        }
+        assistantRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+    }
+
+    private fun updateAssistantStatus() {
+        val isDefault = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            getSystemService(RoleManager::class.java)
+                ?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+        tvAssistantStatus.text = if (isDefault) {
+            "Vyom is your default assistant"
+        } else {
+            "Optional: set Vyom as your device assistant"
+        }
+        tvAssistantStatus.setTextColor(
+            if (isDefault) 0xFF72E0C0.toInt() else 0xFFB7C1DB.toInt()
         )
     }
 
@@ -257,18 +305,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun executeCommand(command: String) {
         val localAction = GeminiClient.routeKnownCommand(command)
-        val apiKey = prefs.getString("api_key", "").orEmpty().trim()
-        val model = prefs.getString("model", VyomWakeService.DEFAULT_MODEL).orEmpty().trim()
-            .ifEmpty { VyomWakeService.DEFAULT_MODEL }
+        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
         if (localAction == null && apiKey.isEmpty()) {
-            val message = "Pehle apni free Gemini API key paste karke Save karo."
+            val message = "Gemini API key nahi mili. Project root ki .env file mein GEMINI_API_KEY set karke app dobara build karein."
             log(message)
             speak(message)
             return
         }
 
         val service = VyomAccessibilityService.instance
-        val screenData = if (localAction == null) {
+        val screenData = if (localAction == null && GeminiClient.shouldReadScreen(command)) {
             service?.dumpScreenElements() ?: "Accessibility Service OFF"
         } else {
             ""
@@ -277,9 +323,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         thread {
             try {
+                val history = ChatMemory(this).use { it.recentMessages() }
                 val actionJson = localAction
-                    ?: GeminiClient.decideAction(apiKey, model, command, screenData)
-                runOnUiThread { applyAction(actionJson, service) }
+                    ?: GeminiClient.decideAction(
+                        apiKey,
+                        VyomWakeService.DEFAULT_MODEL,
+                        command,
+                        screenData,
+                        history
+                    )
+                runOnUiThread { applyAction(actionJson, service, command) }
             } catch (e: Exception) {
                 runOnUiThread {
                     log("Error: ${e.message}")
@@ -289,7 +342,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun applyAction(json: JSONObject, service: VyomAccessibilityService?) {
+    private fun applyAction(
+        json: JSONObject,
+        service: VyomAccessibilityService?,
+        command: String
+    ) {
         val action = json.optString("action", "speak")
         val reply = json.optString("reply", "Ho gaya.")
         val success = VyomActionExecutor.execute(json, service, this)
@@ -305,7 +362,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         val status = if (success) "Done" else "Action fail ho gaya"
-        log("Vyom ($action - $status): $reply\n\nJSON: $json")
+        val memoryReply = json.optString("memory_reply", reply)
+        ChatMemory(this).use { it.remember(command, memoryReply) }
+        val sources = json.optJSONArray("sources")
+        val sourceText = if (sources != null && sources.length() > 0) {
+            buildString {
+                append("\n\nSources:")
+                for (index in 0 until sources.length()) {
+                    val source = sources.optJSONObject(index) ?: continue
+                    append("\n• ").append(source.optString("title"))
+                    append("\n  ").append(source.optString("uri"))
+                }
+            }
+        } else {
+            ""
+        }
+        log("Vyom ($action - $status): $reply$sourceText")
         speak(reply)
     }
 
