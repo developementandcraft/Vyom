@@ -165,7 +165,7 @@ Safety rules:
             val reply = if (Regex("""\b(turn|switch|enable|disable|on|off|chalu|band)\b""")
                     .containsMatchIn(normalized)
             ) {
-                "$label control panel khol raha hoon; toggle aap confirm karein."
+                "$label settings khol raha hoon; toggle aap confirm karein."
             } else {
                 "$label settings khol raha hoon."
             }

@@ -56,7 +56,6 @@ object VyomActionExecutor {
         val panelAction = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             when (type.lowercase()) {
                 "wifi" -> Settings.Panel.ACTION_WIFI
-                "bluetooth" -> Settings.Panel.ACTION_BLUETOOTH
                 else -> null
             }
         } else {

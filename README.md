@@ -28,7 +28,7 @@ Ye aapka khud ka custom Android app (**Vyom**) hai — **bina PC, bina coding, a
 
 Android speech recognition service wake word ko continuously restart karke sunta hai; yeh dedicated wake-word hardware nahi hai, isliye battery use hoti hai aur Android/battery settings listening ko rok sakti hain. Screen ke visible text elements command ke waqt Gemini ko bheje jaate hain; screenshot nahi liya jata. **Speak once** ya text command bhi use kar sakte ho.
 
-YouTube search commands directly YouTube results kholte hain. WhatsApp command message ko share sheet mein tayyar karti hai; WhatsApp mein sahi contact choose karke message review aur **Send** confirm karein. Android Wi-Fi/Bluetooth controls system panel kholte hain; Android app ko bina user interaction ke in radios ko toggle karne nahi deta. Floating orb screen ke kone mein tab dikhta hai jab wake-word service aur Accessibility service dono enabled hon.
+YouTube search commands directly YouTube results kholte hain. WhatsApp command message ko share sheet mein tayyar karti hai; WhatsApp mein sahi contact choose karke message review aur **Send** confirm karein. Wi-Fi control panel aur Bluetooth settings khulte hain; Android app ko bina user interaction ke in radios ko toggle karne nahi deta. Floating orb screen ke kone mein tab dikhta hai jab wake-word service aur Accessibility service dono enabled hon.
 
 ## Safety Notice
 Password, OTP, PIN, ya UPI/bank payment wale kaam Vyom jaanbujh kar nahi karta — ye aapke security ke liye hai. Calls ke liye bhi wo Dialer kholta hai taaki aap confirm karke call laga sako.

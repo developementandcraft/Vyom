@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -226,7 +227,6 @@ class VyomAccessibilityService : AccessibilityService() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val panelAction = when (type.lowercase()) {
                 "wifi" -> Settings.Panel.ACTION_WIFI
-                "bluetooth" -> Settings.Panel.ACTION_BLUETOOTH
                 else -> null
             }
             if (panelAction != null) {
