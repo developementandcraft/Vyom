@@ -13,13 +13,20 @@ Ye aapka khud ka custom Android app (**Vyom**) hai — **bina PC, bina coding, a
 3. Neeche **Artifacts** section mein **Vyom-APK** download karo → unzip karke `app-debug.apk` apne phone mein install kar lo.
 
 ## Step 3: Android 15 mein Permission ON karo
-1. **Vyom** app kholo → **1. Accessibility Permission ON karo** button dabao.
+1. **Vyom** app kholo → **Enable screen control & floating orb** button dabao.
 2. Agar Vyom ka switch **grey (band)** dikhe, to pehle phone ki **Settings → Apps → Vyom → upar 3 dots (⋮) → Allow restricted settings** ON karo, phir wapas aakar Accessibility ON karo.
 
 ## Step 4: Free Gemini API Key Dalo
 1. Phone browser mein **Google AI Studio** kholo, apne Gmail se sign-in karo, aur free API key bana kar copy karo.
 2. Vyom app mein key paste karo aur **API Key Save karo** daba do.
-3. Ab **BOLO (Voice Command)** daba kar bolo — jaise *"Wi-Fi settings kholo"*, *"Neeche scroll karo"*, *"YouTube kholo"*, ya *"Meri screen par kya hai batao"*.
+3. Default Gemini model `gemini-3.5-flash-lite` hai; zarurat ho to app mein model badal sakte ho.
+
+## Step 5: Wake word chalu karo
+1. **Start wake word** dabao aur microphone/notification permissions allow karo.
+2. Persistent notification dikhne par **"Vyom"** bolo, phir apna command bolo. Vyom ka animated orb screen par dikhega jab Accessibility service enabled ho.
+3. Listening band karne ke liye app ka **Stop listening** button ya notification ka **Stop listening** action use karo.
+
+Android speech recognition service wake word ko continuously restart karke sunta hai; yeh dedicated wake-word hardware nahi hai, isliye battery use hoti hai aur Android/battery settings listening ko rok sakti hain. Screen ke visible text elements command ke waqt Gemini ko bheje jaate hain; screenshot nahi liya jata. **Speak once** ya text command bhi use kar sakte ho.
 
 ## Safety Notice
 Password, OTP, PIN, ya UPI/bank payment wale kaam Vyom jaanbujh kar nahi karta — ye aapke security ke liye hai. Calls ke liye bhi wo Dialer kholta hai taaki aap confirm karke call laga sako.

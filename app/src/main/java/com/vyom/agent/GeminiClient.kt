@@ -10,6 +10,8 @@ import java.net.URL
 
 object GeminiClient {
 
+    const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
     private const val SYSTEM_PROMPT = """
 You are Vyom, a helpful Android voice phone-control AI agent.
 The user speaks in Hindi, English, or Hinglish.
@@ -38,7 +40,7 @@ Safety rules:
         userCommand: String,
         screenText: String
     ): JSONObject {
-        val safeModel = model.trim().ifEmpty { "gemini-2.5-flash" }
+        val safeModel = model.trim().ifEmpty { DEFAULT_MODEL }
         val urlStr =
             "https://generativelanguage.googleapis.com/v1beta/models/$safeModel:generateContent?key=$apiKey"
         val url = URL(urlStr)

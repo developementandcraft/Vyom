@@ -2,145 +2,207 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B1020"
+    android:background="#080B16"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="22dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="28dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Vyom"
-            android:textColor="#FFFFFF"
-            android:textSize="32sp"
-            android:textStyle="bold" />
+            android:text="V Y O M"
+            android:textColor="#F4F5FF"
+            android:textSize="27sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Aapka apna free voice AI phone agent"
-            android:textColor="#94A3B8"
+            android:layout_marginTop="5dp"
+            android:text="Your voice. Your assistant."
+            android:textColor="#8D96B2"
             android:textSize="14sp" />
 
-        <TextView
-            android:id="@+id/tvServiceStatus"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="#1E293B"
-            android:padding="12dp"
-            android:text="Accessibility Service: Band hai"
-            android:textColor="#FBBF24"
-            android:textSize="14sp" />
+            android:layout_marginTop="26dp"
+            android:background="#11172A"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <com.vyom.agent.WavyOrbView
+                android:layout_width="154dp"
+                android:layout_height="154dp" />
+
+            <TextView
+                android:id="@+id/tvServiceStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="WAKE WORD OFF"
+                android:textColor="#B7C1DB"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12" />
+
+            <TextView
+                android:id="@+id/tvLog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="9dp"
+                android:gravity="center"
+                android:minHeight="40dp"
+                android:text="Tap start, then say “Vyom” to wake your assistant."
+                android:textColor="#9CA7C3"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnToggleWake"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="14dp"
+                android:backgroundTint="#7569F6"
+                android:text="Start wake word"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="11dp"
+                android:gravity="center"
+                android:text="A foreground notification stays visible while the microphone is active."
+                android:textColor="#74809E"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnEnableAccessibility"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:backgroundTint="#334155"
-            android:text="1. Accessibility Permission ON karo"
-            android:textColor="#FFFFFF" />
+            android:layout_marginTop="14dp"
+            android:backgroundTint="#202941"
+            android:text="Enable screen control &amp; floating orb"
+            android:textColor="#E5E9F7" />
+
+        <TextView
+            android:id="@+id/tvAccessibilityStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Screen access off"
+            android:textColor="#B7C1DB"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="2. Free Gemini API Key"
-            android:textColor="#E2E8F0"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="26dp"
+            android:text="GEMINI CONNECTION"
+            android:textColor="#AEB8D1"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.1" />
 
         <EditText
             android:id="@+id/etApiKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="#1E293B"
-            android:hint="Yahan AIza... API key paste karo"
+            android:layout_marginTop="10dp"
+            android:background="#11172A"
+            android:hint="Paste your Gemini API key"
             android:inputType="textPassword"
-            android:padding="12dp"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#64748B" />
+            android:padding="15dp"
+            android:textColor="#F4F5FF"
+            android:textColorHint="#69748F" />
 
         <EditText
             android:id="@+id/etModel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#1E293B"
-            android:hint="Model name (default: gemini-2.5-flash)"
+            android:layout_marginTop="10dp"
+            android:background="#11172A"
+            android:hint="Gemini model"
             android:inputType="text"
-            android:padding="12dp"
-            android:text="gemini-2.5-flash"
-            android:textColor="#E2E8F0"
-            android:textColorHint="#64748B" />
+            android:padding="15dp"
+            android:textColor="#F4F5FF"
+            android:textColorHint="#69748F" />
 
         <Button
             android:id="@+id/btnSaveKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:backgroundTint="#475569"
-            android:text="API Key Save karo"
-            android:textColor="#FFFFFF" />
+            android:backgroundTint="#202941"
+            android:text="Save connection"
+            android:textColor="#E5E9F7" />
 
-        <Button
-            android:id="@+id/btnSpeak"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:backgroundTint="#6366F1"
-            android:text="BOLO (Voice Command)"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:text="QUICK COMMAND"
+            android:textColor="#AEB8D1"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.1" />
 
         <EditText
             android:id="@+id/etCommand"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="#1E293B"
-            android:hint="Ya yahan likho: e.g. Wi-Fi settings kholo"
-            android:inputType="text"
-            android:padding="12dp"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#64748B" />
+            android:layout_marginTop="10dp"
+            android:background="#11172A"
+            android:hint="Try “open Wi-Fi settings”"
+            android:inputType="textCapSentences"
+            android:padding="15dp"
+            android:textColor="#F4F5FF"
+            android:textColorHint="#69748F" />
 
-        <Button
-            android:id="@+id/btnRun"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:backgroundTint="#10B981"
-            android:text="Command Chalao"
-            android:textColor="#FFFFFF" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSpeak"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:backgroundTint="#202941"
+                android:text="Speak once"
+                android:textColor="#E5E9F7" />
+
+            <Button
+                android:id="@+id/btnRun"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="#202941"
+                android:text="Run command"
+                android:textColor="#E5E9F7" />
+        </LinearLayout>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="Vyom Status:"
-            android:textColor="#94A3B8"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tvLog"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="#111827"
-            android:minHeight="120dp"
-            android:padding="12dp"
-            android:text="Ready. Pehle Accessibility ON karo aur free Gemini API Key save karo."
-            android:textColor="#CBD5E1"
-            android:textSize="13sp" />
+            android:layout_marginTop="16dp"
+            android:text="When you ask Vyom to help, visible screen text is sent to Gemini for context. No screenshot is captured. Wake-word recognition uses Android’s speech recognition service; background listening can be paused by Android or battery settings."
+            android:textColor="#74809E"
+            android:textSize="11sp" />
 
     </LinearLayout>
 </ScrollView>

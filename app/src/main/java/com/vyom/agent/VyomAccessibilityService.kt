@@ -4,10 +4,15 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -17,6 +22,8 @@ class VyomAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: VyomAccessibilityService? = null
     }
+
+    private var orbOverlay: LinearLayout? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -32,8 +39,57 @@ class VyomAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        hideOrb()
         super.onDestroy()
         instance = null
+    }
+
+    fun showOrb() {
+        if (orbOverlay != null) return
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val size = (resources.displayMetrics.density * 118).toInt()
+        val orb = WavyOrbView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+        }
+        val label = TextView(this).apply {
+            text = "V Y O M"
+            textSize = 11f
+            letterSpacing = 0.16f
+            setTextColor(0xFFE8E6FF.toInt())
+            gravity = Gravity.CENTER
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(orb)
+            addView(
+                label,
+                LinearLayout.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        windowManager.addView(container, params)
+        orbOverlay = container
+    }
+
+    fun hideOrb() {
+        val overlay = orbOverlay ?: return
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        windowManager.removeView(overlay)
+        orbOverlay = null
     }
 
     fun dumpScreenElements(maxItems: Int = 80): String {

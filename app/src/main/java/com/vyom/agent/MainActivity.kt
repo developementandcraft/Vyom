@@ -3,6 +3,7 @@ package com.vyom.agent
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -12,8 +13,8 @@ import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.util.Locale
@@ -22,28 +23,61 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var tvStatus: TextView
+    private lateinit var tvAccessibilityStatus: TextView
     private lateinit var tvLog: TextView
+    private lateinit var btnToggleWake: Button
     private lateinit var etApiKey: EditText
     private lateinit var etModel: EditText
     private lateinit var etCommand: EditText
 
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
+    private var requestingWakePermissions = false
 
     private val prefs by lazy { getSharedPreferences("vyom_prefs", MODE_PRIVATE) }
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            val microphoneGranted =
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+            val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            if (microphoneGranted && (!requestingWakePermissions || notificationsGranted)) {
+                if (requestingWakePermissions) {
+                    startWakeService()
+                } else {
+                    startVoiceInput()
+                }
+            } else {
+                log("Wake word ke liye microphone aur notification permissions allow karein.")
+                updateWakeStatus()
+            }
+            requestingWakePermissions = false
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         tvStatus = findViewById(R.id.tvServiceStatus)
+        tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
         tvLog = findViewById(R.id.tvLog)
+        btnToggleWake = findViewById(R.id.btnToggleWake)
         etApiKey = findViewById(R.id.etApiKey)
         etModel = findViewById(R.id.etModel)
         etCommand = findViewById(R.id.etCommand)
 
         etApiKey.setText(prefs.getString("api_key", ""))
-        etModel.setText(prefs.getString("model", "gemini-2.5-flash"))
+        val savedModel = prefs.getString("model", null)
+        val model = if (savedModel == "gemini-2.5-flash") {
+            VyomWakeService.DEFAULT_MODEL.also {
+                prefs.edit().putString("model", it).apply()
+            }
+        } else {
+            savedModel ?: VyomWakeService.DEFAULT_MODEL
+        }
+        etModel.setText(model)
 
         tts = TextToSpeech(this, this)
 
@@ -54,10 +88,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
             prefs.edit()
                 .putString("api_key", etApiKey.text.toString().trim())
-                .putString("model", etModel.text.toString().trim().ifEmpty { "gemini-2.5-flash" })
+                .putString(
+                    "model",
+                    etModel.text.toString().trim().ifEmpty { VyomWakeService.DEFAULT_MODEL }
+                )
                 .apply()
-            log("API Key aur model save ho gaya!")
+            log("Gemini connection saved.")
             speak("API key save ho gayi.")
+        }
+
+        btnToggleWake.setOnClickListener {
+            if (VyomWakeService.isRunning) {
+                stopService(Intent(this, VyomWakeService::class.java))
+                log("Wake word listening band kar di.")
+                showWakeStatus(false)
+            } else {
+                requestWakePermissions()
+            }
         }
 
         findViewById<Button>(R.id.btnSpeak).setOnClickListener {
@@ -65,34 +112,76 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         findViewById<Button>(R.id.btnRun).setOnClickListener {
-            val cmd = etCommand.text.toString().trim()
-            if (cmd.isNotEmpty()) {
-                executeCommand(cmd)
-            }
+            val command = etCommand.text.toString().trim()
+            if (command.isNotEmpty()) executeCommand(command)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        updateServiceStatus()
+        updateWakeStatus()
+        val accessibilityEnabled = VyomAccessibilityService.instance != null
+        tvAccessibilityStatus.text = if (accessibilityEnabled) {
+            "Screen access on · floating orb ready"
+        } else {
+            "Screen access off · enable it for the orb and controls"
+        }
+        tvAccessibilityStatus.setTextColor(
+            if (accessibilityEnabled) 0xFF72E0C0.toInt() else 0xFFB7C1DB.toInt()
+        )
     }
 
-    private fun updateServiceStatus() {
-        val active = VyomAccessibilityService.instance != null
-        if (active) {
-            tvStatus.text = "Accessibility Service: CHALU HAI"
-            tvStatus.setTextColor(0xFF34D399.toInt())
+    private fun updateWakeStatus() {
+        showWakeStatus(VyomWakeService.isRunning)
+    }
+
+    private fun showWakeStatus(listening: Boolean) {
+        tvStatus.text = if (listening) "WAKE WORD LISTENING" else "WAKE WORD OFF"
+        tvStatus.setTextColor(if (listening) 0xFF72E0C0.toInt() else 0xFFB7C1DB.toInt())
+        btnToggleWake.text = if (listening) "Stop listening" else "Start wake word"
+    }
+
+    private fun requestWakePermissions() {
+        val permissions = buildList {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.RECORD_AUDIO)
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (permissions.isEmpty()) {
+            startWakeService()
         } else {
-            tvStatus.text = "Accessibility Service: Band hai (upar button se ON karo)"
-            tvStatus.setTextColor(0xFFFBBF24.toInt())
+            requestingWakePermissions = true
+            permissionLauncher.launch(permissions.toTypedArray())
+        }
+    }
+
+    private fun startWakeService() {
+        try {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, VyomWakeService::class.java)
+            )
+            log("Listening for “Vyom”. Say the wake word, then your command.")
+            showWakeStatus(true)
+        } catch (e: Exception) {
+            log("Wake word service start nahi hui: ${e.message}")
         }
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val hi = Locale("hi", "IN")
-            val res = tts?.setLanguage(hi)
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            val result = tts?.setLanguage(Locale("hi", "IN"))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts?.setLanguage(Locale.US)
             }
         }
@@ -102,15 +191,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vyom_tts")
     }
 
-    private fun log(msg: String) {
-        runOnUiThread { tvLog.text = msg }
+    private fun log(message: String) {
+        tvLog.text = message
     }
 
     private fun startVoiceInput() {
+        if (VyomWakeService.isRunning) {
+            log("Wake word listening chalu hai. “Vyom” bolkar command dein, ya pehle listening stop karein.")
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+            requestingWakePermissions = false
+            permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
         }
 
@@ -125,15 +219,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     log("Sun raha hoon... Bolo!")
                 }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    log("Samajh raha hoon...")
-                }
+
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() = Unit
+
                 override fun onError(error: Int) {
                     log("Voice error ($error). Dobara try karo.")
                 }
+
                 override fun onResults(results: Bundle?) {
                     val text = results
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -146,8 +241,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         log("Kuch sunai nahi diya.")
                     }
                 }
-                override fun onPartialResults(partialResults: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
+
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
         }
 
@@ -161,11 +257,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun executeCommand(command: String) {
         val apiKey = prefs.getString("api_key", "").orEmpty().trim()
-        val model = prefs.getString("model", "gemini-2.5-flash").orEmpty().trim()
+        val model = prefs.getString("model", VyomWakeService.DEFAULT_MODEL).orEmpty().trim()
+            .ifEmpty { VyomWakeService.DEFAULT_MODEL }
         if (apiKey.isEmpty()) {
-            val msg = "Pehle apni free Gemini API key paste karke Save karo."
-            log(msg)
-            speak(msg)
+            val message = "Pehle apni free Gemini API key paste karke Save karo."
+            log(message)
+            speak(message)
             return
         }
 
@@ -178,8 +275,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val actionJson = GeminiClient.decideAction(apiKey, model, command, screenData)
                 runOnUiThread { applyAction(actionJson, service) }
             } catch (e: Exception) {
-                log("Error: ${e.message}")
-                speak("Kuch error aayi hai.")
+                runOnUiThread {
+                    log("Error: ${e.message}")
+                    speak("Kuch error aayi hai.")
+                }
             }
         }
     }
@@ -187,34 +286,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun applyAction(json: JSONObject, service: VyomAccessibilityService?) {
         val action = json.optString("action", "speak")
         val reply = json.optString("reply", "Ho gaya.")
-
-        if (service == null && action !in listOf("speak", "settings", "call", "open_app")) {
-            val msg = "Is kaam ke liye pehle Accessibility Service ON karo."
-            log(msg)
-            speak(msg)
+        val success = VyomActionExecutor.execute(json, service)
+        if (!success && service == null &&
+            action !in listOf("speak", "settings", "call", "open_app")
+        ) {
+            val message = "Is kaam ke liye pehle Accessibility Service ON karo."
+            log(message)
+            speak(message)
             return
         }
 
-        val ok = when (action) {
-            "speak" -> true
-            "tap" -> service?.tap(json.optDouble("x", 0.0).toFloat(), json.optDouble("y", 0.0).toFloat()) ?: false
-            "click_text" -> service?.clickByText(json.optString("text")) ?: false
-            "type" -> service?.typeText(json.optString("text")) ?: false
-            "scroll" -> service?.scroll(json.optString("direction", "down")) ?: false
-            "swipe" -> service?.swipe(
-                json.optDouble("x1", 540.0).toFloat(),
-                json.optDouble("y1", 1500.0).toFloat(),
-                json.optDouble("x2", 540.0).toFloat(),
-                json.optDouble("y2", 500.0).toFloat()
-            ) ?: false
-            "global" -> service?.doGlobal(json.optString("name")) ?: false
-            "open_app" -> service?.openAppByName(json.optString("name")) ?: false
-            "settings" -> service?.openSettings(json.optString("type", "main")) ?: false
-            "call" -> service?.openDialer(json.optString("number")) ?: false
-            else -> false
-        }
-
-        val status = if (ok) "Done" else "Action fail ho gaya"
+        val status = if (success) "Done" else "Action fail ho gaya"
         log("Vyom ($action - $status): $reply\n\nJSON: $json")
         speak(reply)
     }
