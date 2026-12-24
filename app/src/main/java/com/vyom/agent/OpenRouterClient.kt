@@ -9,15 +9,15 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
-object GeminiClient {
+object OpenRouterClient {
 
-    const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    const val DEFAULT_MODEL = "openrouter/auto"
 
     private const val SYSTEM_PROMPT = """
 You are Vyom, a helpful Android voice phone-control AI agent.
 The user speaks in Hindi, English, or Hinglish.
 Use the conversation history to resolve short follow-up questions and pronouns. Treat the history as one ongoing conversation.
-For factual questions, search the web with Google Search grounding before answering. Prefer current, reliable information and distinguish facts from uncertainty.
+For factual questions, use the provided web search results before answering. Prefer current, reliable information and distinguish facts from uncertainty.
 For questions or explanations, answer naturally and directly in the user's language. For phone actions, return one valid JSON object with no markdown fences.
 
 Supported actions:
@@ -51,59 +51,58 @@ Safety rules:
         routeKnownCommand(userCommand)?.let { return it }
 
         val safeModel = model.trim().ifEmpty { DEFAULT_MODEL }
-        val urlStr =
-            "https://generativelanguage.googleapis.com/v1beta/models/$safeModel:generateContent?key=$apiKey"
-        val url = URL(urlStr)
+        val url = URL("https://openrouter.ai/api/v1/chat/completions")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            setRequestProperty("Authorization", "Bearer $apiKey")
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("HTTP-Referer", "https://github.com/developementandcraft/Vyom")
+            setRequestProperty("X-Title", "Vyom Android Assistant")
             connectTimeout = 15000
-            readTimeout = 20000
+            readTimeout = 45000
             doOutput = true
         }
 
         val body = JSONObject().apply {
-            put("systemInstruction", JSONObject().put(
-                "parts",
-                JSONArray().put(
-                    JSONObject().put(
-                        "text",
-                        buildString {
-                            append(SYSTEM_PROMPT)
-                            if (screenText.isNotBlank()) {
-                                append("\n\nCurrent screen elements:\n").append(screenText)
+            put("model", safeModel)
+            put("messages", JSONArray().apply {
+                put(
+                    JSONObject()
+                        .put("role", "system")
+                        .put(
+                            "content",
+                            buildString {
+                                append(SYSTEM_PROMPT)
+                                if (screenText.isNotBlank()) {
+                                    append("\n\nCurrent screen elements:\n").append(screenText)
+                                }
                             }
-                        }
-                    )
+                        )
                 )
-            ))
-            put("contents", JSONArray().apply {
                 history.forEach { message ->
                     val role = message.optString("role")
                     val content = message.optString("content")
                     if (role in listOf("user", "model") && content.isNotBlank()) {
                         put(
-                            JSONObject().put("role", role).put(
-                                "parts",
-                                JSONArray().put(JSONObject().put("text", content))
-                            )
+                            JSONObject()
+                                .put("role", if (role == "model") "assistant" else "user")
+                                .put("content", content)
                         )
                     }
                 }
                 put(
-                    JSONObject().put("role", "user").put(
-                        "parts",
-                        JSONArray().put(JSONObject().put("text", userCommand))
-                    )
+                    JSONObject().put("role", "user").put("content", userCommand)
                 )
             })
-            put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
             put(
-                "generationConfig",
-                JSONObject().apply {
-                    put("temperature", 0.1)
-                }
+                "plugins",
+                JSONArray().put(
+                    JSONObject()
+                        .put("id", "web")
+                        .put("max_results", 5)
+                )
             )
+            put("temperature", 0.1)
         }
 
         OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
@@ -117,16 +116,23 @@ Safety rules:
         }
 
         val json = JSONObject(responseStr)
-        val candidate = json
-            .getJSONArray("candidates")
-            .getJSONObject(0)
-        val parts = candidate.getJSONObject("content").getJSONArray("parts")
-        val rawText = buildString {
-            for (index in 0 until parts.length()) {
-                val part = parts.optJSONObject(index) ?: continue
-                if (part.has("text")) append(part.optString("text"))
-            }
-        }.trim()
+        val choice = json.optJSONArray("choices")
+            ?.optJSONObject(0)
+            ?: throw IllegalStateException("OpenRouter returned no answer.")
+        val rawContent = choice.optJSONObject("message")?.opt("content")
+        val rawText = when (rawContent) {
+            is String -> rawContent.trim()
+            is JSONArray -> buildString {
+                for (index in 0 until rawContent.length()) {
+                    val part = rawContent.optJSONObject(index) ?: continue
+                    if (part.optString("type") == "text") append(part.optString("text"))
+                }
+            }.trim()
+            else -> ""
+        }
+        if (rawText.isBlank()) {
+            throw IllegalStateException("OpenRouter returned an empty answer.")
+        }
 
         val cleaned = rawText
             .removePrefix("```json")
@@ -140,22 +146,30 @@ Safety rules:
             JSONObject().put("action", "speak").put("reply", cleaned)
         }
         result.put("memory_reply", rawText)
-        result.put("sources", extractSources(candidate))
+        result.put("sources", extractSources(choice))
         return result
     }
 
-    private fun extractSources(candidate: JSONObject): JSONArray {
+    private fun extractSources(choice: JSONObject): JSONArray {
         val sources = JSONArray()
-        val chunks = candidate.optJSONObject("groundingMetadata")
-            ?.optJSONArray("groundingChunks")
+        val citations = choice.optJSONObject("message")?.optJSONArray("citations")
+            ?: choice.optJSONArray("citations")
             ?: return sources
-        for (index in 0 until chunks.length()) {
-            val web = chunks.optJSONObject(index)?.optJSONObject("web") ?: continue
-            val uri = web.optString("uri")
+        for (index in 0 until citations.length()) {
+            val citation = citations.opt(index)
+            val uri = when (citation) {
+                is String -> citation
+                is JSONObject -> citation.optString("url")
+                    .ifBlank { citation.optString("uri") }
+                else -> ""
+            }
             if (uri.isNotBlank()) {
                 sources.put(
                     JSONObject()
-                        .put("title", web.optString("title", uri))
+                        .put(
+                            "title",
+                            (citation as? JSONObject)?.optString("title").orEmpty().ifBlank { uri }
+                        )
                         .put("uri", uri)
                 )
             }

@@ -143,17 +143,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         try {
             val configured = ApiKeyStore.get(this).isNotBlank()
             tvApiStatus.text = if (configured) {
-                "Gemini ready · ${VyomWakeService.DEFAULT_MODEL}"
+                "OpenRouter ready · ${VyomWakeService.DEFAULT_MODEL}"
             } else {
-                "Gemini key not set · tap the settings gear"
+                "OpenRouter key not set · tap the settings gear"
             }
             tvApiStatus.setTextColor(
                 if (configured) 0xFF72E0C0.toInt() else 0xFFF2C879.toInt()
             )
         } catch (e: Exception) {
-            tvApiStatus.text = "Saved key cannot be read · re-enter it in settings"
+            tvApiStatus.text = "Saved OpenRouter key cannot be read · re-enter it in settings"
             tvApiStatus.setTextColor(0xFFF2C879.toInt())
-            android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
+            android.util.Log.e("Vyom", "Could not read the encrypted OpenRouter key.", e)
         }
     }
 
@@ -161,7 +161,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val keyAlreadySaved = try {
             ApiKeyStore.get(this).isNotBlank()
         } catch (e: Exception) {
-            android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
+            android.util.Log.e("Vyom", "Could not read the encrypted OpenRouter key.", e)
             false
         }
         val input = EditText(this).apply {
@@ -170,12 +170,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             hint = if (keyAlreadySaved) {
                 "Saved key · enter a replacement"
             } else {
-                "Paste your Gemini API key"
+                "Paste your OpenRouter API key (sk-or-...)"
             }
             setSingleLine(true)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Gemini settings")
+            .setTitle("OpenRouter settings")
             .setMessage("Your API key is encrypted on this device and is not built into the APK.")
             .setView(input)
             .setNegativeButton("Cancel", null)
@@ -192,10 +192,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             try {
                 ApiKeyStore.save(this, apiKey)
                 updateApiStatus()
-                log("Gemini key encrypted and saved on this device.")
+                log("OpenRouter key encrypted and saved on this device.")
                 dialog.dismiss()
             } catch (e: Exception) {
-                android.util.Log.e("Vyom", "Could not save the encrypted Gemini key.", e)
+                android.util.Log.e("Vyom", "Could not save the encrypted OpenRouter key.", e)
                 input.error = "Could not save key: ${e.localizedMessage ?: "storage error"}"
             }
         }
@@ -204,10 +204,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 try {
                     ApiKeyStore.clear(this)
                     updateApiStatus()
-                    log("Saved Gemini key removed from this device.")
+                    log("Saved OpenRouter key removed from this device.")
                     dialog.dismiss()
                 } catch (e: Exception) {
-                    android.util.Log.e("Vyom", "Could not clear the Gemini key.", e)
+                    android.util.Log.e("Vyom", "Could not clear the OpenRouter key.", e)
                     input.error = "Could not remove key: ${e.localizedMessage ?: "storage error"}"
                 }
             } else {
@@ -376,28 +376,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun executeCommand(command: String) {
-        val localAction = GeminiClient.routeKnownCommand(command)
+        val localAction = OpenRouterClient.routeKnownCommand(command)
         val apiKey = if (localAction == null) {
             try {
                 ApiKeyStore.get(this).trim()
             } catch (e: Exception) {
-                android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
-                log("Saved Gemini key could not be read. Re-enter it in settings.")
-                speak("Gemini key nahi padh paya. Settings mein dobara save karein.")
+                android.util.Log.e("Vyom", "Could not read the encrypted OpenRouter key.", e)
+                log("Saved OpenRouter key could not be read. Re-enter it in settings.")
+                speak("OpenRouter key nahi padh paya. Settings mein dobara save karein.")
                 return
             }
         } else {
             ""
         }
         if (localAction == null && apiKey.isEmpty()) {
-            val message = "Gemini API key nahi mili. Settings ke gear icon se key save karein."
+            val message = "OpenRouter API key nahi mili. Settings ke gear icon se key save karein."
             log(message)
             speak(message)
             return
         }
 
         val service = VyomAccessibilityService.instance
-        val screenData = if (localAction == null && GeminiClient.shouldReadScreen(command)) {
+        val screenData = if (localAction == null && OpenRouterClient.shouldReadScreen(command)) {
             service?.dumpScreenElements() ?: "Accessibility Service OFF"
         } else {
             ""
@@ -408,7 +408,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             try {
                 val history = ChatMemory(this).use { it.recentMessages() }
                 val actionJson = localAction
-                    ?: GeminiClient.decideAction(
+                    ?: OpenRouterClient.decideAction(
                         apiKey,
                         VyomWakeService.DEFAULT_MODEL,
                         command,

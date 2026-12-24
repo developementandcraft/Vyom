@@ -116,7 +116,7 @@
                 android:layout_marginTop="10dp"
                 android:background="#11172A"
                 android:padding="12dp"
-                android:text="Checking Gemini configuration..."
+                android:text="Checking OpenRouter configuration..."
                 android:textColor="#B7C1DB"
                 android:textSize="12sp" />
 
@@ -247,7 +247,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Add your Gemini key from the settings gear. It is encrypted on this device and is not included in the APK. Web answers need internet; Android or battery settings may pause wake-word listening."
+            android:text="Add your OpenRouter key from the settings gear. It is encrypted on this device and is not included in the APK. Web answers need internet; Android or battery settings may pause wake-word listening."
             android:textColor="#74809E"
             android:textSize="11sp" />
 

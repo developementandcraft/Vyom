@@ -28,7 +28,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
 
     companion object {
         const val ACTION_STOP = "com.vyom.agent.action.STOP_WAKE"
-        const val DEFAULT_MODEL = GeminiClient.DEFAULT_MODEL
+        const val DEFAULT_MODEL = OpenRouterClient.DEFAULT_MODEL
         @Volatile
         var isRunning = false
             private set
@@ -191,24 +191,24 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
     }
 
     private fun executeCommand(command: String) {
-        val localAction = GeminiClient.routeKnownCommand(command)
+        val localAction = OpenRouterClient.routeKnownCommand(command)
         val apiKey = if (localAction == null) {
             try {
                 ApiKeyStore.get(this).trim()
             } catch (e: Exception) {
-                Log.e(TAG, "Could not read the encrypted Gemini key.", e)
-                speakAndResume("Gemini key nahi padh paya. App settings mein dobara save karein.")
+                Log.e(TAG, "Could not read the encrypted OpenRouter key.", e)
+                speakAndResume("OpenRouter key nahi padh paya. App settings mein dobara save karein.")
                 return
             }
         } else {
             ""
         }
         if (localAction == null && apiKey.isEmpty()) {
-            speakAndResume("Gemini API key nahi mili. App ke settings gear se key save karein.")
+            speakAndResume("OpenRouter API key nahi mili. App ke settings gear se key save karein.")
             return
         }
 
-        val screen = if (localAction == null && GeminiClient.shouldReadScreen(command)) {
+        val screen = if (localAction == null && OpenRouterClient.shouldReadScreen(command)) {
             VyomAccessibilityService.instance?.dumpScreenElements() ?: "Accessibility Service OFF"
         } else {
             ""
@@ -217,7 +217,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
             try {
                 val history = ChatMemory(this).use { it.recentMessages() }
                 val action = localAction
-                    ?: GeminiClient.decideAction(
+                    ?: OpenRouterClient.decideAction(
                         apiKey,
                         DEFAULT_MODEL,
                         command,
