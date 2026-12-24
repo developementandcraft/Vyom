@@ -8,11 +8,11 @@ Vyom is a voice-first Android assistant with a persistent conversation thread, G
 2. Put your key in `.env` as `GEMINI_API_KEY=your_key`.
 3. Build the app with `gradle assembleDebug`. The key and default model are build-time settings; there is no API-key/model field in the app.
 
-`.env` is ignored by Git and must never be committed. A key embedded in an APK can be extracted; use a personal/private APK only. To have GitHub Actions inject a key, add a repository Actions secret named `GEMINI_API_KEY`. Do not put a real key in source, README, or a public release.
+`.env` is ignored by Git and must never be committed. A key embedded in an APK can be extracted; use a personal APK only and do not upload that APK to a public repository. GitHub Actions builds without a key. Do not add a key as an Actions secret for this public repository, because it would be compiled into the downloadable APK.
 
 ## Build and install
 
-GitHub Actions builds a debug APK on push or manual dispatch. Download the `Vyom-APK` artifact from the successful **Build Vyom APK** run. For a build with your local `.env` key, build locally instead. The APK is debug-signed.
+GitHub Actions builds a keyless debug APK on push or manual dispatch. For the working personal APK, put your key in the local `.env` and build locally instead. The APK is debug-signed.
 
 ## First-time Android setup
 
