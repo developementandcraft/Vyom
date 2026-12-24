@@ -256,10 +256,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun executeCommand(command: String) {
+        val localAction = GeminiClient.routeKnownCommand(command)
         val apiKey = prefs.getString("api_key", "").orEmpty().trim()
         val model = prefs.getString("model", VyomWakeService.DEFAULT_MODEL).orEmpty().trim()
             .ifEmpty { VyomWakeService.DEFAULT_MODEL }
-        if (apiKey.isEmpty()) {
+        if (localAction == null && apiKey.isEmpty()) {
             val message = "Pehle apni free Gemini API key paste karke Save karo."
             log(message)
             speak(message)
@@ -267,12 +268,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         val service = VyomAccessibilityService.instance
-        val screenData = service?.dumpScreenElements() ?: "Accessibility Service OFF"
+        val screenData = if (localAction == null) {
+            service?.dumpScreenElements() ?: "Accessibility Service OFF"
+        } else {
+            ""
+        }
         log("Soch raha hoon: \"$command\"...")
 
         thread {
             try {
-                val actionJson = GeminiClient.decideAction(apiKey, model, command, screenData)
+                val actionJson = localAction
+                    ?: GeminiClient.decideAction(apiKey, model, command, screenData)
                 runOnUiThread { applyAction(actionJson, service) }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -286,9 +292,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun applyAction(json: JSONObject, service: VyomAccessibilityService?) {
         val action = json.optString("action", "speak")
         val reply = json.optString("reply", "Ho gaya.")
-        val success = VyomActionExecutor.execute(json, service)
+        val success = VyomActionExecutor.execute(json, service, this)
         if (!success && service == null &&
-            action !in listOf("speak", "settings", "call", "open_app")
+            action !in listOf(
+                "speak", "settings", "call", "open_app", "youtube_search", "whatsapp_message"
+            )
         ) {
             val message = "Is kaam ke liye pehle Accessibility Service ON karo."
             log(message)

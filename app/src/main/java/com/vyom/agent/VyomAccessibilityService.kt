@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -28,6 +27,7 @@ class VyomAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        if (VyomWakeService.isRunning) showOrb()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -47,7 +47,7 @@ class VyomAccessibilityService : AccessibilityService() {
     fun showOrb() {
         if (orbOverlay != null) return
         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val size = (resources.displayMetrics.density * 118).toInt()
+        val size = (resources.displayMetrics.density * 72).toInt()
         val orb = WavyOrbView(this).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
         }
@@ -79,7 +79,10 @@ class VyomAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.TOP or Gravity.END
+            val margin = (resources.displayMetrics.density * 16).toInt()
+            x = margin
+            y = (resources.displayMetrics.density * 72).toInt()
         }
         windowManager.addView(container, params)
         orbOverlay = container
@@ -220,6 +223,27 @@ class VyomAccessibilityService : AccessibilityService() {
     }
 
     fun openSettings(type: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val panelAction = when (type.lowercase()) {
+                "wifi" -> Settings.Panel.ACTION_WIFI
+                "bluetooth" -> Settings.Panel.ACTION_BLUETOOTH
+                else -> null
+            }
+            if (panelAction != null) {
+                return try {
+                    startActivity(
+                        Intent(panelAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    true
+                } catch (_: android.content.ActivityNotFoundException) {
+                    openSettingsPage(type)
+                }
+            }
+        }
+        return openSettingsPage(type)
+    }
+
+    private fun openSettingsPage(type: String): Boolean {
         val action = when (type.lowercase()) {
             "wifi" -> Settings.ACTION_WIFI_SETTINGS
             "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
@@ -257,10 +281,25 @@ class VyomAccessibilityService : AccessibilityService() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(launchIntent, 0)
         val lower = name.trim().lowercase()
-        val match = apps.firstOrNull {
-            it.loadLabel(pm).toString().lowercase().contains(lower) ||
-                it.activityInfo.packageName.lowercase().contains(lower)
-        } ?: return false
+        val match = apps.asSequence()
+            .filter {
+                val label = it.loadLabel(pm).toString().trim().lowercase()
+                val packageName = it.activityInfo.packageName.lowercase()
+                label == lower || label.startsWith("$lower ") ||
+                    packageName == lower || packageName.endsWith(".$lower")
+            }
+            .firstOrNull()
+            ?: apps.asSequence()
+                .filter {
+                    val label = it.loadLabel(pm).toString().trim().lowercase()
+                    val packageName = it.activityInfo.packageName.lowercase()
+                    val isYoutubeMusic = label.contains("youtube music") ||
+                        packageName.contains("music")
+                    !isYoutubeMusic &&
+                        (label.contains(lower) || packageName.contains(lower))
+                }
+                .firstOrNull()
+            ?: return false
         val intent = pm.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)

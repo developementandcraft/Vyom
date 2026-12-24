@@ -45,7 +45,6 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
     private var waitingForCommand = false
     private val commandTimeout = Runnable {
         waitingForCommand = false
-        VyomAccessibilityService.instance?.hideOrb()
     }
     private val restartListening = Runnable { startListening() }
 
@@ -79,6 +78,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        VyomAccessibilityService.instance?.showOrb()
 
         if (speechRecognizer == null) {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -191,24 +191,30 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
     }
 
     private fun executeCommand(command: String) {
+        val localAction = GeminiClient.routeKnownCommand(command)
         val prefs = getSharedPreferences("vyom_prefs", MODE_PRIVATE)
         val apiKey = prefs.getString("api_key", "").orEmpty().trim()
         val model = prefs.getString("model", DEFAULT_MODEL).orEmpty().trim()
             .ifEmpty { DEFAULT_MODEL }
-        if (apiKey.isEmpty()) {
+        if (localAction == null && apiKey.isEmpty()) {
             speakAndResume("Pehle Vyom app mein Gemini API key save karein.")
             return
         }
 
-        val screen = VyomAccessibilityService.instance?.dumpScreenElements()
-            ?: "Accessibility Service OFF"
+        val screen = if (localAction == null) {
+            VyomAccessibilityService.instance?.dumpScreenElements() ?: "Accessibility Service OFF"
+        } else {
+            ""
+        }
         Thread {
             try {
-                val action = GeminiClient.decideAction(apiKey, model, command, screen)
+                val action = localAction
+                    ?: GeminiClient.decideAction(apiKey, model, command, screen)
                 handler.post {
                     val success = VyomActionExecutor.execute(
                         action,
-                        VyomAccessibilityService.instance
+                        VyomAccessibilityService.instance,
+                        this
                     )
                     val reply = action.optString("reply", "Ho gaya.")
                     val spokenReply = if (success) reply else "Yeh action nahi ho paya."
@@ -230,9 +236,6 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
         if (accepted == TextToSpeech.ERROR || tts == null) {
             scheduleListeningRestart(900)
         }
-        handler.postDelayed({
-            VyomAccessibilityService.instance?.hideOrb()
-        }, 10_000)
     }
 
     private fun createNotificationChannel() {

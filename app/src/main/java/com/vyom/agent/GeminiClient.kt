@@ -2,6 +2,7 @@ package com.vyom.agent
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -28,9 +29,13 @@ Supported actions:
 - {"action":"open_app","name":"YouTube","reply":"YouTube khol raha hoon"}
 - {"action":"settings","type":"wifi","reply":"Wi-Fi settings khol raha hoon"} (main|wifi|bluetooth|display|sound|battery|accessibility)
 - {"action":"call","number":"9876543210","reply":"Dialer khol raha hoon, call button daba do"}
+- {"action":"youtube_search","query":"CarryMinati","reply":"YouTube par search kar raha hoon"}
+- {"action":"whatsapp_message","contact":"Rudra Pundir","message":"Hello","reply":"WhatsApp mein contact chuniye aur message bhejne se pehle review karein"}
 
 Safety rules:
 - Never type passwords, PINs, OTPs, or execute UPI/bank payments. If asked, return action="speak" asking the user to do it manually.
+- For Wi-Fi and Bluetooth, open the Android control panel; never claim the setting changed unless the user confirms it.
+- For WhatsApp messages, prepare the message in WhatsApp and let the user choose/confirm the recipient and send it.
 - Keep "reply" short (1 sentence) in simple Hinglish/Hindi.
 """
 
@@ -40,6 +45,8 @@ Safety rules:
         userCommand: String,
         screenText: String
     ): JSONObject {
+        routeKnownCommand(userCommand)?.let { return it }
+
         val safeModel = model.trim().ifEmpty { DEFAULT_MODEL }
         val urlStr =
             "https://generativelanguage.googleapis.com/v1beta/models/$safeModel:generateContent?key=$apiKey"
@@ -104,5 +111,70 @@ Safety rules:
             .trim()
 
         return JSONObject(cleaned)
+    }
+
+    internal fun routeKnownCommand(command: String): JSONObject? {
+        val text = command.trim()
+        val normalized = text.lowercase(Locale.ROOT)
+
+        val youtubeSearch = Regex(
+            """(?is)\b(?:youtube|you\s*tube)\b.*?\b(?:search|find)\s+(?:for\s+)?(.+?)\s*$"""
+        ).find(text)?.groupValues?.get(1)
+            ?: Regex(
+                """(?is)\b(?:search|find)\s+(?:for\s+)?(.+?)\s+\b(?:on|in)\s+(?:youtube|you\s*tube)\b"""
+            ).find(text)?.groupValues?.get(1)
+        if (youtubeSearch != null) {
+            val query = youtubeSearch.trim().removeSuffix(".").removeSuffix("!").removeSuffix("?")
+                .replace(Regex("(?i)\\s+(?:please|karo|kar do)$"), "")
+                .trim()
+            if (query.isNotEmpty()) {
+                return JSONObject()
+                    .put("action", "youtube_search")
+                    .put("query", query)
+                    .put("reply", "YouTube par $query search kar raha hoon.")
+            }
+        }
+
+        val whatsappMessage = Regex(
+            """(?is)^\s*(?:send|message|text)\s+(.+?)\s+to\s+(.+?)(?:\s+on\s+whats?app)?[.!?]*\s*$"""
+        ).find(text)
+        if (whatsappMessage != null) {
+            val message = whatsappMessage.groupValues[1].trim().trim('"', '\'')
+            val contact = whatsappMessage.groupValues[2].trim()
+                .replace(Regex("(?i)\\s+on\\s+whats?app$"), "")
+                .trim()
+            if (message.isNotEmpty() && contact.isNotEmpty()) {
+                return JSONObject()
+                    .put("action", "whatsapp_message")
+                    .put("contact", contact)
+                    .put("message", message)
+                    .put("reply", "WhatsApp mein $contact chuniye, phir message review karke Send dabaiye.")
+            }
+        }
+
+        val settingsType = when {
+            Regex("""\bwi[\s-]?fi\b""").containsMatchIn(normalized) -> "wifi"
+            Regex("""\bbluetooth\b""").containsMatchIn(normalized) -> "bluetooth"
+            else -> null
+        }
+        val asksSettings = Regex(
+            """\b(open|show|kholo|khol|settings|turn|switch|enable|disable|on|off|chalu|band)\b"""
+        ).containsMatchIn(normalized)
+        if (settingsType != null && asksSettings) {
+            val label = if (settingsType == "wifi") "Wi-Fi" else "Bluetooth"
+            val reply = if (Regex("""\b(turn|switch|enable|disable|on|off|chalu|band)\b""")
+                    .containsMatchIn(normalized)
+            ) {
+                "$label control panel khol raha hoon; toggle aap confirm karein."
+            } else {
+                "$label settings khol raha hoon."
+            }
+            return JSONObject()
+                .put("action", "settings")
+                .put("type", settingsType)
+                .put("reply", reply)
+        }
+
+        return null
     }
 }
