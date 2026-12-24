@@ -14,6 +14,7 @@ import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -78,6 +79,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tts = TextToSpeech(this, this)
 
+        findViewById<ImageButton>(R.id.btnSettings).setOnClickListener {
+            showApiKeySettings()
+        }
+
         findViewById<Button>(R.id.btnEnableAccessibility).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -135,13 +140,80 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateApiStatus() {
-        val configured = BuildConfig.GEMINI_API_KEY.isNotBlank()
-        tvApiStatus.text = if (configured) {
-            "Gemini ready · ${VyomWakeService.DEFAULT_MODEL}"
-        } else {
-            "No Gemini key in this build · add it to .env and rebuild"
+        try {
+            val configured = ApiKeyStore.get(this).isNotBlank()
+            tvApiStatus.text = if (configured) {
+                "Gemini ready · ${VyomWakeService.DEFAULT_MODEL}"
+            } else {
+                "Gemini key not set · tap the settings gear"
+            }
+            tvApiStatus.setTextColor(
+                if (configured) 0xFF72E0C0.toInt() else 0xFFF2C879.toInt()
+            )
+        } catch (e: Exception) {
+            tvApiStatus.text = "Saved key cannot be read · re-enter it in settings"
+            tvApiStatus.setTextColor(0xFFF2C879.toInt())
+            android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
         }
-        tvApiStatus.setTextColor(if (configured) 0xFF72E0C0.toInt() else 0xFFF2C879.toInt())
+    }
+
+    private fun showApiKeySettings() {
+        val keyAlreadySaved = try {
+            ApiKeyStore.get(this).isNotBlank()
+        } catch (e: Exception) {
+            android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
+            false
+        }
+        val input = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = if (keyAlreadySaved) {
+                "Saved key · enter a replacement"
+            } else {
+                "Paste your Gemini API key"
+            }
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Gemini settings")
+            .setMessage("Your API key is encrypted on this device and is not built into the APK.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton(if (keyAlreadySaved) "Remove key" else "Close", null)
+            .setPositiveButton("Save key", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val apiKey = input.text.toString().trim()
+            if (apiKey.isBlank()) {
+                input.error = "Enter an API key, or choose Remove key."
+                return@setOnClickListener
+            }
+            try {
+                ApiKeyStore.save(this, apiKey)
+                updateApiStatus()
+                log("Gemini key encrypted and saved on this device.")
+                dialog.dismiss()
+            } catch (e: Exception) {
+                android.util.Log.e("Vyom", "Could not save the encrypted Gemini key.", e)
+                input.error = "Could not save key: ${e.localizedMessage ?: "storage error"}"
+            }
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if (keyAlreadySaved) {
+                try {
+                    ApiKeyStore.clear(this)
+                    updateApiStatus()
+                    log("Saved Gemini key removed from this device.")
+                    dialog.dismiss()
+                } catch (e: Exception) {
+                    android.util.Log.e("Vyom", "Could not clear the Gemini key.", e)
+                    input.error = "Could not remove key: ${e.localizedMessage ?: "storage error"}"
+                }
+            } else {
+                dialog.dismiss()
+            }
+        }
     }
 
     private fun requestAssistantRole() {
@@ -305,9 +377,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun executeCommand(command: String) {
         val localAction = GeminiClient.routeKnownCommand(command)
-        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
+        val apiKey = if (localAction == null) {
+            try {
+                ApiKeyStore.get(this).trim()
+            } catch (e: Exception) {
+                android.util.Log.e("Vyom", "Could not read the encrypted Gemini key.", e)
+                log("Saved Gemini key could not be read. Re-enter it in settings.")
+                speak("Gemini key nahi padh paya. Settings mein dobara save karein.")
+                return
+            }
+        } else {
+            ""
+        }
         if (localAction == null && apiKey.isEmpty()) {
-            val message = "Gemini API key nahi mili. Project root ki .env file mein GEMINI_API_KEY set karke app dobara build karein."
+            val message = "Gemini API key nahi mili. Settings ke gear icon se key save karein."
             log(message)
             speak(message)
             return

@@ -27,9 +27,10 @@
                 android:contentDescription="Vyom logo" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
+                android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
@@ -49,6 +50,16 @@
                     android:textColor="#8D96B2"
                     android:textSize="13sp" />
             </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnSettings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Settings and API key"
+                android:padding="12dp"
+                android:src="@drawable/ic_settings"
+                android:tint="#E5E9F7" />
         </LinearLayout>
 
 
@@ -236,7 +247,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Gemini key comes from the ignored .env file at build time. A key embedded in an APK can be extracted, so make a private personal build and never publish it. Web answers need internet. Android/battery settings may pause wake-word listening."
+            android:text="Add your Gemini key from the settings gear. It is encrypted on this device and is not included in the APK. Web answers need internet; Android or battery settings may pause wake-word listening."
             android:textColor="#74809E"
             android:textSize="11sp" />
 

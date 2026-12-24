@@ -192,9 +192,19 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
 
     private fun executeCommand(command: String) {
         val localAction = GeminiClient.routeKnownCommand(command)
-        val apiKey = BuildConfig.GEMINI_API_KEY.trim()
+        val apiKey = if (localAction == null) {
+            try {
+                ApiKeyStore.get(this).trim()
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not read the encrypted Gemini key.", e)
+                speakAndResume("Gemini key nahi padh paya. App settings mein dobara save karein.")
+                return
+            }
+        } else {
+            ""
+        }
         if (localAction == null && apiKey.isEmpty()) {
-            speakAndResume("Gemini API key nahi mili. App ko .env file mein key dekar dobara build karna hoga.")
+            speakAndResume("Gemini API key nahi mili. App ke settings gear se key save karein.")
             return
         }
 
