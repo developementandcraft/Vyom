@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Vyom" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#6366F1</item>
-        <item name="android:statusBarColor">#0B1020</item>
-        <item name="android:navigationBarColor">#0B1020</item>
+        <item name="colorPrimary">#65E8D0</item>
+        <item name="colorSecondary">#7B78FF</item>
+        <item name="android:statusBarColor">#070B14</item>
+        <item name="android:navigationBarColor">#070B14</item>
     </style>
 </resources>

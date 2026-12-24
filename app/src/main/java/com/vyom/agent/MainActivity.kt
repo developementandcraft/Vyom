@@ -20,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -66,6 +68,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        val root = findViewById<android.view.View>(R.id.mainRoot)
+        val initialPadding = intArrayOf(
+            root.paddingLeft,
+            root.paddingTop,
+            root.paddingRight,
+            root.paddingBottom
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                initialPadding[0] + bars.left,
+                initialPadding[1] + bars.top,
+                initialPadding[2] + bars.right,
+                initialPadding[3] + bars.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
 
         tvStatus = findViewById(R.id.tvServiceStatus)
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
@@ -431,7 +451,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         command: String
     ) {
         val action = json.optString("action", "speak")
-        val reply = json.optString("reply", "Ho gaya.")
+        val reply = OpenRouterClient.cleanReply(json.optString("reply", "Ho gaya."))
         val success = VyomActionExecutor.execute(json, service, this)
         if (!success && service == null &&
             action !in listOf(
@@ -445,22 +465,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         val status = if (success) "Done" else "Action fail ho gaya"
-        val memoryReply = json.optString("memory_reply", reply)
+        val memoryReply = OpenRouterClient.cleanReply(json.optString("memory_reply", reply))
         ChatMemory(this).use { it.remember(command, memoryReply) }
-        val sources = json.optJSONArray("sources")
-        val sourceText = if (sources != null && sources.length() > 0) {
-            buildString {
-                append("\n\nSources:")
-                for (index in 0 until sources.length()) {
-                    val source = sources.optJSONObject(index) ?: continue
-                    append("\n• ").append(source.optString("title"))
-                    append("\n  ").append(source.optString("uri"))
-                }
-            }
-        } else {
-            ""
-        }
-        log("Vyom ($action - $status): $reply$sourceText")
+        log("Vyom ($action - $status): $reply")
         speak(reply)
     }
 

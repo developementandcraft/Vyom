@@ -230,9 +230,11 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
                         VyomAccessibilityService.instance,
                         this
                     )
-                    val reply = action.optString("reply", "Ho gaya.")
+                    val reply = OpenRouterClient.cleanReply(action.optString("reply", "Ho gaya."))
                     val spokenReply = if (success) reply else "Yeh action nahi ho paya."
-                    val memoryReply = action.optString("memory_reply", spokenReply)
+                    val memoryReply = OpenRouterClient.cleanReply(
+                        action.optString("memory_reply", spokenReply)
+                    )
                     ChatMemory(this).use { it.remember(command, memoryReply) }
                     speakAndResume(spokenReply)
                 }

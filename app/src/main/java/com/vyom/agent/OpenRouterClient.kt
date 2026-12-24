@@ -18,6 +18,7 @@ You are Vyom, a helpful Android voice phone-control AI agent.
 The user speaks in Hindi, English, or Hinglish.
 Use the conversation history to resolve short follow-up questions and pronouns. Treat the history as one ongoing conversation.
 For factual questions, use the provided web search results before answering. Prefer current, reliable information and distinguish facts from uncertainty.
+For factual questions, synthesize the search results into a concise summary in the user's language; do not copy source text or give URLs, markdown links, citations, or source names. Answer in 2-3 short sentences, prioritizing the useful facts.
 For questions or explanations, answer naturally and directly in the user's language. For phone actions, return one valid JSON object with no markdown fences.
 
 Supported actions:
@@ -38,7 +39,7 @@ Safety rules:
 - Never type passwords, PINs, OTPs, or execute UPI/bank payments. If asked, return action="speak" asking the user to do it manually.
 - For Wi-Fi and Bluetooth, open the Android control panel; never claim the setting changed unless the user confirms it.
 - For WhatsApp messages, prepare the message in WhatsApp and let the user choose/confirm the recipient and send it.
-- Keep "reply" short (1 sentence) in simple Hinglish/Hindi.
+- Keep action "reply" short (1 sentence) in simple Hinglish/Hindi. Never include a URL or link in any reply.
 """
 
     fun decideAction(
@@ -145,9 +146,33 @@ Safety rules:
         } catch (_: org.json.JSONException) {
             JSONObject().put("action", "speak").put("reply", cleaned)
         }
-        result.put("memory_reply", rawText)
+        result.put("memory_reply", result.optString("reply", cleaned))
         result.put("sources", extractSources(choice))
         return result
+    }
+
+    internal fun cleanReply(text: String, maxLength: Int = 480): String {
+        val linkPattern = Regex("""\[([^\]]+)]\((?:https?://|www\.)[^)]*\)""", RegexOption.IGNORE_CASE)
+        val cleaned = text
+            .replace(linkPattern) { match ->
+                val label = match.groupValues[1].trim()
+                if (Regex("""(?i)^(?:[\w-]+\.)+[\w-]+(?:/.*)?$""").matches(label)) "" else label
+            }
+            .replace(Regex("""(?i)\b(?:https?://|www\.)\S+"""), "")
+            .replace(Regex("""(?i)\b(?:[\w-]+\.)+(?:com|org|net|edu|gov|io|in)(?:/\S*)?"""), "")
+            .replace(Regex("""\[\d+]"""), "")
+            .replace(Regex("""(?im)^\s*(?:sources?|references?)\s*:\s*.*$"""), "")
+            .replace(Regex("""[*_`#]"""), "")
+            .replace(Regex("""\s+([,.;:!?।])"""), "$1")
+            .replace(Regex("""\s{2,}"""), " ")
+            .trim()
+
+        if (cleaned.length <= maxLength) return cleaned
+        val sentences = cleaned.split(Regex("""(?<=[.!?।])\s+"""))
+        val concise = sentences.take(3).joinToString(" ").trim()
+        if (concise.length <= maxLength) return concise
+        val clipped = concise.take(maxLength).substringBeforeLast(' ').trimEnd()
+        return "$clipped…"
     }
 
     private fun extractSources(choice: JSONObject): JSONArray {
