@@ -19,6 +19,15 @@ class WavyOrbView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
+    companion object {
+        @Volatile
+        private var activelyListening = false
+
+        fun setListening(listening: Boolean) {
+            activelyListening = listening
+        }
+    }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
     private var animator: ValueAnimator? = null
@@ -26,7 +35,7 @@ class WavyOrbView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         animator = ValueAnimator.ofFloat(0f, (2 * PI).toFloat()).apply {
-            duration = 3600
+            duration = 12_000
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener {
@@ -49,6 +58,9 @@ class WavyOrbView @JvmOverloads constructor(
         if (size <= 0f) return
 
         val radius = size * 0.42f
+        val listening = activelyListening
+        val motion = if (listening) phase * 3.2f else phase * 0.32f
+        val waveStrength = if (listening) 1f else 0.32f
         val cx = width / 2f
         val cy = height / 2f
         canvas.save()
@@ -68,10 +80,10 @@ class WavyOrbView @JvmOverloads constructor(
         canvas.save()
         val clip = Path().apply { addCircle(0f, 0f, radius * 0.99f, Path.Direction.CW) }
         canvas.clipPath(clip)
-        drawWave(canvas, radius, 0.15f, 0.62f, 0x8A78E5FF.toInt(), phase)
-        drawWave(canvas, radius, 0.31f, 0.45f, 0x9A69C8FF.toInt(), phase + 2.0f)
-        drawWave(canvas, radius, 0.48f, 0.28f, 0x997B7AFF.toInt(), phase + 4.1f)
-        drawDottedWaves(canvas, radius, phase)
+        drawWave(canvas, radius, 0.15f, 0.62f, 0x8A78E5FF.toInt(), motion, waveStrength)
+        drawWave(canvas, radius, 0.31f, 0.45f, 0x9A69C8FF.toInt(), motion + 2.0f, waveStrength)
+        drawWave(canvas, radius, 0.48f, 0.28f, 0x997B7AFF.toInt(), motion + 4.1f, waveStrength)
+        drawDottedWaves(canvas, radius, motion, waveStrength)
         canvas.restore()
 
         paint.style = Paint.Style.STROKE
@@ -82,7 +94,12 @@ class WavyOrbView @JvmOverloads constructor(
         canvas.restore()
     }
 
-    private fun drawDottedWaves(canvas: Canvas, radius: Float, offset: Float) {
+    private fun drawDottedWaves(
+        canvas: Canvas,
+        radius: Float,
+        offset: Float,
+        waveStrength: Float
+    ) {
         paint.style = Paint.Style.FILL
         val columns = 21
         val rows = 11
@@ -95,7 +112,7 @@ class WavyOrbView @JvmOverloads constructor(
                 val wave = sin(
                     (x / radius * 2.8f + offset + row * 0.27f).toDouble()
                 ).toFloat()
-                val y = radius * (normalizedY + 0.09f * wave)
+                val y = radius * (normalizedY + 0.09f * wave * waveStrength)
                 if (x * x + y * y > radius * radius * 0.88f) continue
 
                 paint.color = when (row % 3) {
@@ -116,7 +133,8 @@ class WavyOrbView @JvmOverloads constructor(
         base: Float,
         amplitude: Float,
         color: Int,
-        offset: Float
+        offset: Float,
+        waveStrength: Float
     ) {
         val path = Path()
         val startX = -radius * 1.3f
@@ -124,7 +142,7 @@ class WavyOrbView @JvmOverloads constructor(
         val steps = 48
         for (i in 0..steps) {
             val x = startX + (endX - startX) * i / steps
-            val y = radius * (base + amplitude * 0.22f *
+            val y = radius * (base + amplitude * 0.22f * waveStrength *
                 sin((x / radius * 2.4f + offset).toDouble()).toFloat())
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }

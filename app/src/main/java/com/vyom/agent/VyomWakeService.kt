@@ -130,7 +130,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         try {
             recognitionActive = true
@@ -154,18 +154,32 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
     }
 
     private fun onRecognizedSpeech(text: String): Boolean {
-        val wakeWord = Regex("(?i)(?<![\\p{L}\\p{N}])vyom(?![\\p{L}\\p{N}])|व्योम")
-            .find(text)
+        val wakeWord = Regex(
+            "(?i)(?<![\\p{L}\\p{N}])(?:vyom|viyom)(?![\\p{L}\\p{N}])|व्योम"
+        )
+        val matches = wakeWord.findAll(text).toList()
 
-        if (!waitingForCommand && wakeWord == null) return true
+        if (!waitingForCommand && matches.isEmpty()) return true
 
         handler.removeCallbacks(commandTimeout)
-        if (wakeWord != null) {
-            val command = text.removeRange(wakeWord.range)
-                .replace(Regex("(?i)^\\s*(hey|hello|ok|okay)\\s+"), "")
+        if (matches.isNotEmpty()) {
+            val command = buildString {
+                var previousEnd = 0
+                matches.forEach { match ->
+                    append(text.substring(previousEnd, match.range.first))
+                    previousEnd = match.range.last + 1
+                }
+                append(text.substring(previousEnd))
+            }
+                .replace(
+                    Regex("(?i)(^|\\s)(hey|hello|ok|okay|hi)(?=\\s|$)"),
+                    " "
+                )
+                .replace(Regex("(?i)(^|\\s)(?:ही|हे)(?=\\s|$)"), " ")
+                .replace(Regex("\\s+"), " ")
                 .trim(' ', ',', '.', '!', '?', ':')
             waitingForCommand = true
-            VyomAccessibilityService.instance?.showOrb()
+            WavyOrbView.setListening(false)
             if (command.isNotEmpty()) {
                 waitingForCommand = false
                 executeCommand(command)
@@ -215,7 +229,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
         }
         Thread {
             try {
-                val history = ChatMemory(this).use { it.recentMessages() }
+                val history = ChatMemory(this).use { it.contextFor(command) }
                 val action = localAction
                     ?: OpenRouterClient.decideAction(
                         apiKey,
@@ -294,14 +308,25 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
             .build()
     }
 
-    override fun onReadyForSpeech(params: Bundle?) = Unit
-    override fun onBeginningOfSpeech() = Unit
-    override fun onRmsChanged(rmsdB: Float) = Unit
+    override fun onReadyForSpeech(params: Bundle?) {
+        WavyOrbView.setListening(true)
+    }
+    override fun onBeginningOfSpeech() {
+        WavyOrbView.setListening(true)
+    }
+
+    override fun onRmsChanged(rmsdB: Float) {
+        WavyOrbView.setListening(true)
+    }
+
     override fun onBufferReceived(buffer: ByteArray?) = Unit
-    override fun onEndOfSpeech() = Unit
+    override fun onEndOfSpeech() {
+        WavyOrbView.setListening(false)
+    }
 
     override fun onError(error: Int) {
         recognitionActive = false
+        WavyOrbView.setListening(false)
         if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
             Log.e(TAG, "Microphone permission was revoked.")
             stopSelf()
@@ -312,6 +337,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
 
     override fun onResults(results: Bundle?) {
         recognitionActive = false
+        WavyOrbView.setListening(false)
         val text = results
             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             ?.firstOrNull()
@@ -328,6 +354,7 @@ class VyomWakeService : Service(), RecognitionListener, TextToSpeech.OnInitListe
 
     override fun onDestroy() {
         isRunning = false
+        WavyOrbView.setListening(false)
         handler.removeCallbacksAndMessages(null)
         speechRecognizer?.destroy()
         speechRecognizer = null

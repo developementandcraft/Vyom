@@ -357,19 +357,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
+                    WavyOrbView.setListening(true)
                     log("Sun raha hoon... Bolo!")
                 }
 
-                override fun onBeginningOfSpeech() = Unit
-                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBeginningOfSpeech() {
+                    WavyOrbView.setListening(true)
+                }
+
+                override fun onRmsChanged(rmsdB: Float) {
+                    WavyOrbView.setListening(true)
+                }
+
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() = Unit
+                override fun onEndOfSpeech() {
+                    WavyOrbView.setListening(false)
+                }
 
                 override fun onError(error: Int) {
+                    WavyOrbView.setListening(false)
                     log("Voice error ($error). Dobara try karo.")
                 }
 
                 override fun onResults(results: Bundle?) {
+                    WavyOrbView.setListening(false)
                     val text = results
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()
@@ -391,6 +402,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Vyom ko bolo...")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         speechRecognizer?.startListening(intent)
     }
@@ -426,7 +438,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         thread {
             try {
-                val history = ChatMemory(this).use { it.recentMessages() }
+                val history = ChatMemory(this).use { it.contextFor(command) }
                 val actionJson = localAction
                     ?: OpenRouterClient.decideAction(
                         apiKey,
@@ -472,6 +484,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        WavyOrbView.setListening(false)
         speechRecognizer?.destroy()
         tts?.shutdown()
         super.onDestroy()
